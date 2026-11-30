@@ -78,6 +78,7 @@ class GameEngine {
 
   int? currentCampaignStage;
   bool isDailyChallenge = false;
+  bool isVersusMode = false;
   int hintsUsedCount = 0;
 
   GameEngine({
@@ -152,6 +153,7 @@ class GameEngine {
     _customSeed = null;
     currentCampaignStage = null;
     isDailyChallenge = false;
+    isVersusMode = false;
 
     if (difficulty == newDiff && status == GameStatus.initial) return;
     difficulty = newDiff;
@@ -169,6 +171,7 @@ class GameEngine {
     _customSeed = seed;
     currentCampaignStage = null;
     isDailyChallenge = true;
+    isVersusMode = false;
     difficulty = dailyDifficulty;
     _initEngine();
   }
@@ -187,6 +190,23 @@ class GameEngine {
     _customSeed = seed;
     currentCampaignStage = stageNumber;
     isDailyChallenge = false;
+    isVersusMode = false;
+    _initEngine();
+  }
+
+  /// Start 1v1 Versus Mode with fixed seed
+  void setVersusGame({
+    required Difficulty versusDifficulty,
+    required int seed,
+  }) {
+    _customRows = null;
+    _customCols = null;
+    _customMines = null;
+    _customSeed = seed;
+    currentCampaignStage = null;
+    isDailyChallenge = false;
+    isVersusMode = true;
+    difficulty = versusDifficulty;
     _initEngine();
   }
 

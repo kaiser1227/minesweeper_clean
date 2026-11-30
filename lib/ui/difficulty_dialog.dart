@@ -9,6 +9,7 @@ class DifficultyDialog extends StatelessWidget {
   final ValueChanged<Difficulty> onSelectDifficulty;
   final VoidCallback? onOpenDailyChallenge;
   final VoidCallback? onOpenCampaign;
+  final VoidCallback? onOpenVersus;
 
   const DifficultyDialog({
     super.key,
@@ -17,6 +18,7 @@ class DifficultyDialog extends StatelessWidget {
     required this.onSelectDifficulty,
     this.onOpenDailyChallenge,
     this.onOpenCampaign,
+    this.onOpenVersus,
   });
 
   @override
@@ -220,31 +222,83 @@ class DifficultyDialog extends StatelessWidget {
 
             // Mode 2: 100-Stage Adventure Button
             if (onOpenCampaign != null)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: InkWell(
+                  onTap: () {
+                    Navigator.of(context).pop();
+                    onOpenCampaign!();
+                  },
+                  borderRadius: BorderRadius.circular(16),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF8B5CF6).withOpacity(0.12),
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(
+                        color: const Color(0xFF8B5CF6).withOpacity(0.4),
+                      ),
+                    ),
+                    child: Row(
+                      children: [
+                        const Text('🗺️', style: TextStyle(fontSize: 20)),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                loc.t('campaign_title'),
+                                style: TextStyle(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w800,
+                                  color: theme.textPrimary,
+                                ),
+                              ),
+                              Text(
+                                loc.t('mode_campaign'),
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  color: theme.textSecondary,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        Icon(Icons.chevron_right_rounded, color: theme.iconActive),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+
+            // Mode 3: 1v1 Battle Mode Button
+            if (onOpenVersus != null)
               InkWell(
                 onTap: () {
                   Navigator.of(context).pop();
-                  onOpenCampaign!();
+                  onOpenVersus!();
                 },
                 borderRadius: BorderRadius.circular(16),
                 child: Container(
                   padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                   decoration: BoxDecoration(
-                    color: const Color(0xFF8B5CF6).withOpacity(0.12),
+                    color: const Color(0xFFEF4444).withOpacity(0.12),
                     borderRadius: BorderRadius.circular(16),
                     border: Border.all(
-                      color: const Color(0xFF8B5CF6).withOpacity(0.4),
+                      color: const Color(0xFFEF4444).withOpacity(0.4),
                     ),
                   ),
                   child: Row(
                     children: [
-                      const Text('🗺️', style: TextStyle(fontSize: 20)),
+                      const Text('⚔️', style: TextStyle(fontSize: 20)),
                       const SizedBox(width: 12),
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              loc.t('campaign_title'),
+                              loc.t('versus_title'),
                               style: TextStyle(
                                 fontSize: 14,
                                 fontWeight: FontWeight.w800,
@@ -252,7 +306,7 @@ class DifficultyDialog extends StatelessWidget {
                               ),
                             ),
                             Text(
-                              loc.t('mode_campaign'),
+                              loc.t('mode_versus'),
                               style: TextStyle(
                                 fontSize: 11,
                                 color: theme.textSecondary,

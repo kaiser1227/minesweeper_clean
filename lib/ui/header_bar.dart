@@ -18,6 +18,7 @@ class HeaderBar extends StatelessWidget {
   final GameStatus gameStatus;
   final int? campaignStage;
   final bool isDailyChallenge;
+  final bool isVersusMode;
 
   final VoidCallback onRestart;
   final VoidCallback onToggleFlagMode;
@@ -32,6 +33,7 @@ class HeaderBar extends StatelessWidget {
   final VoidCallback onOpenLanguage;
   final VoidCallback onOpenDailyChallenge;
   final VoidCallback onOpenCampaign;
+  final VoidCallback onOpenVersus;
 
   const HeaderBar({
     super.key,
@@ -47,6 +49,7 @@ class HeaderBar extends StatelessWidget {
     this.gameStatus = GameStatus.initial,
     this.campaignStage,
     this.isDailyChallenge = false,
+    this.isVersusMode = false,
     required this.onRestart,
     required this.onToggleFlagMode,
     required this.onUndo,
@@ -60,6 +63,7 @@ class HeaderBar extends StatelessWidget {
     required this.onOpenLanguage,
     required this.onOpenDailyChallenge,
     required this.onOpenCampaign,
+    required this.onOpenVersus,
   });
 
   String _formatCounter(int val) {
@@ -96,6 +100,7 @@ class HeaderBar extends StatelessWidget {
                         onSelectDifficulty: onSelectDifficulty,
                         onOpenDailyChallenge: onOpenDailyChallenge,
                         onOpenCampaign: onOpenCampaign,
+                        onOpenVersus: onOpenVersus,
                       ),
                     );
                   },
@@ -121,9 +126,11 @@ class HeaderBar extends StatelessWidget {
                         Text(
                           campaignStage != null
                               ? '🗺️ Lv.$campaignStage (${difficulty.cols}x${difficulty.rows})'
-                              : isDailyChallenge
-                                  ? '📅 ${loc.t('mode_daily')}'
-                                  : '${loc.t(difficulty.nameKey)} (${difficulty.cols}x${difficulty.rows})',
+                              : isVersusMode
+                                  ? '⚔️ ${loc.t('mode_versus')}'
+                                  : isDailyChallenge
+                                      ? '📅 ${loc.t('mode_daily')}'
+                                      : '${loc.t(difficulty.nameKey)} (${difficulty.cols}x${difficulty.rows})',
                           style: TextStyle(
                             fontSize: 12.0,
                             fontWeight: FontWeight.w800,
@@ -141,10 +148,21 @@ class HeaderBar extends StatelessWidget {
                   ),
                 ),
 
-                // Utility Icons: Help, Language, Sound, Haptics, Theme, Stats
+                // Utility Icons: Versus, Help, Language, Sound, Haptics, Theme, Stats
                 Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
+                    Tooltip(
+                      message: loc.t('tooltip_versus'),
+                      child: IconButton(
+                        icon: const Text('⚔️', style: TextStyle(fontSize: 16)),
+                        visualDensity: VisualDensity.compact,
+                        splashRadius: 16,
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints(minWidth: 31, minHeight: 32),
+                        onPressed: onOpenVersus,
+                      ),
+                    ),
                     _buildIconButton(
                       icon: Icons.help_outline_rounded,
                       isActive: true,

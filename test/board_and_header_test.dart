@@ -135,6 +135,7 @@ void main() {
                   onOpenLanguage: () {},
                   onOpenDailyChallenge: () {},
                   onOpenCampaign: () {},
+                  onOpenVersus: () {},
                 );
               },
             ),

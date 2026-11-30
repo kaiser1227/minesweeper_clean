@@ -1,3 +1,5 @@
+import 'dart:async';
+import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -10,6 +12,8 @@ import 'engine/board_generator.dart';
 import 'engine/campaign_manager.dart';
 import 'engine/daily_challenge_manager.dart';
 import 'engine/game_state.dart';
+import 'engine/versus_ai_bot.dart';
+import 'engine/versus_manager.dart';
 import 'ui/board_view.dart';
 import 'ui/campaign_dialog.dart';
 import 'ui/daily_challenge_dialog.dart';
@@ -17,6 +21,9 @@ import 'ui/header_bar.dart';
 import 'ui/language_dialog.dart';
 import 'ui/stats_dialog.dart';
 import 'ui/theme_dialog.dart';
+import 'ui/versus_dialog.dart';
+import 'ui/versus_race_bar.dart';
+import 'ui/versus_result_dialog.dart';
 import 'ui/victory_dialog.dart';
 import 'ui/virtual_tutorial_view.dart';
 
@@ -125,6 +132,13 @@ class _MinesweeperScreenState extends State<MinesweeperScreen> {
   bool _isVirtualTutorialActive = false;
   bool _lossRecordedForCurrentGame = false;
 
+  // 1v1 Versus Mode state
+  bool _isVersusMode = false;
+  bool _isVersusResultShowing = false;
+  VersusAIBot? _currentAIBot;
+  AIBotTier? _lastBotTier;
+  StreamSubscription? _versusStateSub;
+
   @override
   void initState() {
     super.initState();
@@ -138,6 +152,17 @@ class _MinesweeperScreenState extends State<MinesweeperScreen> {
 
     _attachEngineCallbacks();
 
+    // Listen to Versus Session state (Win / Defeat)
+    _versusStateSub = VersusManager().onStateChanged.listen((_) {
+      if (!mounted || !_isVersusMode) return;
+      final mgr = VersusManager();
+      if (mgr.status == VersusStatus.won || mgr.status == VersusStatus.lost) {
+        _currentAIBot?.stop();
+        final isVictory = mgr.status == VersusStatus.won;
+        _showVersusResultDialog(isVictory);
+      }
+    });
+
     // First run virtual tutorial check
     if (!widget.prefs.hasSeenTutorial) {
       _isVirtualTutorialActive = true;
@@ -147,6 +172,15 @@ class _MinesweeperScreenState extends State<MinesweeperScreen> {
   void _attachEngineCallbacks() {
     _engine.onStateChanged = () {
       if (mounted) setState(() {});
+      if (_isVersusMode) {
+        VersusManager().updateMyProgress(
+          revealedCount: _engine.revealedCount,
+          isDetonated: _engine.status == GameStatus.lost,
+          finishTimeSeconds: _engine.status == GameStatus.won
+              ? _engine.elapsedTimeSeconds
+              : null,
+        );
+      }
     };
 
     _engine.onCascadeReveal = (pt, count) {
@@ -172,6 +206,11 @@ class _MinesweeperScreenState extends State<MinesweeperScreen> {
       _audio.playExplode();
       _haptic.heavyImpact();
 
+      if (_isVersusMode) {
+        _currentAIBot?.stop();
+        return;
+      }
+
       if (!_lossRecordedForCurrentGame) {
         _lossRecordedForCurrentGame = true;
         await widget.prefs.recordGameResult(
@@ -189,6 +228,11 @@ class _MinesweeperScreenState extends State<MinesweeperScreen> {
     _engine.onVictory = () async {
       _audio.playWin();
       _haptic.victoryPattern();
+
+      if (_isVersusMode) {
+        _currentAIBot?.stop();
+        return;
+      }
 
       String? customSubtitle;
       bool isNewBest = false;
@@ -246,7 +290,20 @@ class _MinesweeperScreenState extends State<MinesweeperScreen> {
     };
   }
 
+  void _cleanupVersusMode() {
+    _isVersusMode = false;
+    _isVersusResultShowing = false;
+    _currentAIBot?.stop();
+    _currentAIBot = null;
+    _lastBotTier = null;
+    VersusManager().endSession();
+  }
+
   void _restartGame() {
+    if (_isVersusMode) {
+      _restartVersusGame();
+      return;
+    }
     _lossRecordedForCurrentGame = false;
     _transformController.value = Matrix4.identity();
     _engine.restart();
@@ -254,6 +311,7 @@ class _MinesweeperScreenState extends State<MinesweeperScreen> {
   }
 
   void _changeDifficulty(Difficulty diff) {
+    _cleanupVersusMode();
     if (_engine.difficulty == diff && !_engine.isCustomMode && !_engine.isDailyChallenge) return;
     _lossRecordedForCurrentGame = false;
     _transformController.value = Matrix4.identity();
@@ -263,6 +321,7 @@ class _MinesweeperScreenState extends State<MinesweeperScreen> {
   }
 
   void _startDailyChallenge() {
+    _cleanupVersusMode();
     _lossRecordedForCurrentGame = false;
     _transformController.value = Matrix4.identity();
     final today = DailyChallengeManager.getTodayChallenge(widget.prefs);
@@ -274,6 +333,7 @@ class _MinesweeperScreenState extends State<MinesweeperScreen> {
   }
 
   void _startCampaignStage(CampaignStage stage) {
+    _cleanupVersusMode();
     _lossRecordedForCurrentGame = false;
     _transformController.value = Matrix4.identity();
     _engine.setCampaignStage(
@@ -284,6 +344,112 @@ class _MinesweeperScreenState extends State<MinesweeperScreen> {
       seed: stage.seed,
     );
     _haptic.selectionClick();
+  }
+
+  void _openVersusDialog() {
+    _haptic.selectionClick();
+    showDialog(
+      context: context,
+      builder: (ctx) => VersusDialog(
+        theme: widget.theme,
+        onStartVersusGame: _startVersusGame,
+      ),
+    );
+  }
+
+  void _startVersusGame({
+    required Difficulty difficulty,
+    required int seed,
+    required bool isHost,
+    String? roomCode,
+    AIBotTier? botTier,
+  }) {
+    _isVersusMode = true;
+    _isVersusResultShowing = false;
+    _lastBotTier = botTier;
+    _lossRecordedForCurrentGame = true;
+    _transformController.value = Matrix4.identity();
+
+    _engine.setVersusGame(
+      versusDifficulty: difficulty,
+      seed: seed,
+    );
+
+    _currentAIBot?.stop();
+    _currentAIBot = null;
+    if (botTier != null) {
+      _currentAIBot = VersusAIBot(tier: botTier, difficulty: difficulty);
+      _currentAIBot!.start();
+    }
+
+    _haptic.selectionClick();
+    setState(() {});
+  }
+
+  void _restartVersusGame() {
+    final mgr = VersusManager();
+    final newSeed = 100000 + Random().nextInt(900000);
+    mgr.initSession(
+      difficulty: mgr.currentDifficulty,
+      seed: newSeed,
+      isHost: mgr.isHost,
+      roomCode: mgr.currentRoomCode,
+      opponentName: mgr.opponentPlayer.name,
+      opponentAvatar: mgr.opponentPlayer.avatar,
+    );
+
+    _startVersusGame(
+      difficulty: mgr.currentDifficulty,
+      seed: newSeed,
+      isHost: mgr.isHost,
+      roomCode: mgr.currentRoomCode,
+      botTier: _lastBotTier,
+    );
+  }
+
+  void _exitVersusMode() {
+    _cleanupVersusMode();
+    _restartGame();
+  }
+
+  void _showVersusResultDialog(bool isVictory) {
+    if (_isVersusResultShowing) return;
+    _isVersusResultShowing = true;
+
+    final mgr = VersusManager();
+    final opp = mgr.opponentPlayer;
+
+    if (isVictory) {
+      _audio.playWin();
+      _haptic.victoryPattern();
+    } else {
+      _audio.playExplode();
+      _haptic.heavyImpact();
+    }
+
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) => VersusResultDialog(
+        theme: widget.theme,
+        isVictory: isVictory,
+        timeSeconds: _engine.elapsedTimeSeconds,
+        opponentName: opp.name,
+        opponentAvatar: opp.avatar,
+        opponentProgressPercentage: opp.progressPercentage,
+        opponentDetonated: opp.isDetonated,
+        onRematch: () {
+          _isVersusResultShowing = false;
+          Navigator.of(ctx).pop();
+          _restartVersusGame();
+        },
+        onClose: () {
+          _isVersusResultShowing = false;
+          Navigator.of(ctx).pop();
+          _exitVersusMode();
+        },
+      ),
+    );
   }
 
   void _openDailyChallengeDialog() {
@@ -391,6 +557,8 @@ class _MinesweeperScreenState extends State<MinesweeperScreen> {
 
   @override
   void dispose() {
+    _versusStateSub?.cancel();
+    _currentAIBot?.stop();
     _engine.dispose();
     _audio.dispose();
     _transformController.dispose();
@@ -422,6 +590,7 @@ class _MinesweeperScreenState extends State<MinesweeperScreen> {
                 gameStatus: _engine.status,
                 campaignStage: _engine.currentCampaignStage,
                 isDailyChallenge: _engine.isDailyChallenge,
+                isVersusMode: _isVersusMode,
                 onRestart: _restartGame,
                 onToggleFlagMode: _toggleFlagMode,
                 onUndo: () {
@@ -440,7 +609,12 @@ class _MinesweeperScreenState extends State<MinesweeperScreen> {
                 onOpenLanguage: _openLanguageDialog,
                 onOpenDailyChallenge: _openDailyChallengeDialog,
                 onOpenCampaign: _openCampaignDialog,
+                onOpenVersus: _openVersusDialog,
               ),
+
+              // 1v1 Real-time Speed Battle Dual Race Bar
+              if (_isVersusMode)
+                VersusRaceBar(theme: theme),
 
               // Interactive Minesweeper Board
               Expanded(
