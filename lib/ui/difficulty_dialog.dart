@@ -7,12 +7,16 @@ class DifficultyDialog extends StatelessWidget {
   final AppTheme theme;
   final Difficulty currentDifficulty;
   final ValueChanged<Difficulty> onSelectDifficulty;
+  final VoidCallback? onOpenDailyChallenge;
+  final VoidCallback? onOpenCampaign;
 
   const DifficultyDialog({
     super.key,
     required this.theme,
     required this.currentDifficulty,
     required this.onSelectDifficulty,
+    this.onOpenDailyChallenge,
+    this.onOpenCampaign,
   });
 
   @override
@@ -157,6 +161,111 @@ class DifficultyDialog extends StatelessWidget {
                 ),
               );
             }),
+
+            const SizedBox(height: 10),
+            Divider(color: theme.tileUnrevealedBorder.withOpacity(0.5), height: 16),
+            const SizedBox(height: 8),
+
+            // Mode 1: Daily Challenge Button
+            if (onOpenDailyChallenge != null)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: InkWell(
+                  onTap: () {
+                    Navigator.of(context).pop();
+                    onOpenDailyChallenge!();
+                  },
+                  borderRadius: BorderRadius.circular(16),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFF59E0B).withOpacity(0.12),
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(
+                        color: const Color(0xFFF59E0B).withOpacity(0.4),
+                      ),
+                    ),
+                    child: Row(
+                      children: [
+                        const Text('📅', style: TextStyle(fontSize: 20)),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                loc.t('daily_challenge_title'),
+                                style: TextStyle(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w800,
+                                  color: theme.textPrimary,
+                                ),
+                              ),
+                              Text(
+                                loc.t('mode_daily'),
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  color: theme.textSecondary,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        Icon(Icons.chevron_right_rounded, color: theme.iconActive),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+
+            // Mode 2: 100-Stage Adventure Button
+            if (onOpenCampaign != null)
+              InkWell(
+                onTap: () {
+                  Navigator.of(context).pop();
+                  onOpenCampaign!();
+                },
+                borderRadius: BorderRadius.circular(16),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF8B5CF6).withOpacity(0.12),
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(
+                      color: const Color(0xFF8B5CF6).withOpacity(0.4),
+                    ),
+                  ),
+                  child: Row(
+                    children: [
+                      const Text('🗺️', style: TextStyle(fontSize: 20)),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              loc.t('campaign_title'),
+                              style: TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w800,
+                                color: theme.textPrimary,
+                              ),
+                            ),
+                            Text(
+                              loc.t('mode_campaign'),
+                              style: TextStyle(
+                                fontSize: 11,
+                                color: theme.textSecondary,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      Icon(Icons.chevron_right_rounded, color: theme.iconActive),
+                    ],
+                  ),
+                ),
+              ),
           ],
         ),
       ),

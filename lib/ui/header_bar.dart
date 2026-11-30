@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../core/localization.dart';
 import '../core/theme_manager.dart';
 import '../engine/board_generator.dart';
+import '../engine/game_state.dart';
 import 'difficulty_dialog.dart';
 
 class HeaderBar extends StatelessWidget {
@@ -14,6 +15,9 @@ class HeaderBar extends StatelessWidget {
   final bool hasActiveHint;
   final bool soundEnabled;
   final bool vibrationEnabled;
+  final GameStatus gameStatus;
+  final int? campaignStage;
+  final bool isDailyChallenge;
 
   final VoidCallback onRestart;
   final VoidCallback onToggleFlagMode;
@@ -26,6 +30,8 @@ class HeaderBar extends StatelessWidget {
   final VoidCallback onOpenStats;
   final VoidCallback onOpenHelp;
   final VoidCallback onOpenLanguage;
+  final VoidCallback onOpenDailyChallenge;
+  final VoidCallback onOpenCampaign;
 
   const HeaderBar({
     super.key,
@@ -38,6 +44,9 @@ class HeaderBar extends StatelessWidget {
     required this.hasActiveHint,
     required this.soundEnabled,
     required this.vibrationEnabled,
+    this.gameStatus = GameStatus.initial,
+    this.campaignStage,
+    this.isDailyChallenge = false,
     required this.onRestart,
     required this.onToggleFlagMode,
     required this.onUndo,
@@ -49,6 +58,8 @@ class HeaderBar extends StatelessWidget {
     required this.onOpenStats,
     required this.onOpenHelp,
     required this.onOpenLanguage,
+    required this.onOpenDailyChallenge,
+    required this.onOpenCampaign,
   });
 
   String _formatCounter(int val) {
@@ -83,6 +94,8 @@ class HeaderBar extends StatelessWidget {
                         theme: theme,
                         currentDifficulty: difficulty,
                         onSelectDifficulty: onSelectDifficulty,
+                        onOpenDailyChallenge: onOpenDailyChallenge,
+                        onOpenCampaign: onOpenCampaign,
                       ),
                     );
                   },
@@ -106,7 +119,11 @@ class HeaderBar extends StatelessWidget {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Text(
-                          '${loc.t(difficulty.nameKey)} (${difficulty.cols}x${difficulty.rows})',
+                          campaignStage != null
+                              ? '🗺️ Lv.$campaignStage (${difficulty.cols}x${difficulty.rows})'
+                              : isDailyChallenge
+                                  ? '📅 ${loc.t('mode_daily')}'
+                                  : '${loc.t(difficulty.nameKey)} (${difficulty.cols}x${difficulty.rows})',
                           style: TextStyle(
                             fontSize: 12.0,
                             fontWeight: FontWeight.w800,
@@ -199,7 +216,7 @@ class HeaderBar extends StatelessWidget {
                       },
                     ),
                     _buildIconButton(
-                      icon: Icons.brightness_6_rounded,
+                      icon: Icons.palette_rounded,
                       isActive: true,
                       tooltip: loc.t('tooltip_theme'),
                       onTap: onToggleTheme,
@@ -268,15 +285,43 @@ class HeaderBar extends StatelessWidget {
                       ),
                       const SizedBox(width: 8),
 
-                      // Restart (↻)
-                      _buildActionCircle(
-                        icon: Icons.refresh_rounded,
-                        isEnabled: true,
-                        isPrimary: true,
-                        tooltip: loc.t('restart'),
-                        theme: theme,
-                        onTap: onRestart,
-                      ),
+                      // Restart (↻) or Win95 Smiley Face
+                      if (theme.isWin95)
+                        InkWell(
+                          onTap: onRestart,
+                          child: Container(
+                            width: 32,
+                            height: 32,
+                            decoration: const BoxDecoration(
+                              color: Color(0xFFC0C0C0),
+                              border: Border(
+                                top: BorderSide(color: Color(0xFFFFFFFF), width: 2),
+                                left: BorderSide(color: Color(0xFFFFFFFF), width: 2),
+                                bottom: BorderSide(color: Color(0xFF808080), width: 2),
+                                right: BorderSide(color: Color(0xFF808080), width: 2),
+                              ),
+                            ),
+                            child: Center(
+                              child: Text(
+                                gameStatus == GameStatus.won
+                                    ? '😎'
+                                    : gameStatus == GameStatus.lost
+                                        ? '😵'
+                                        : '🙂',
+                                style: const TextStyle(fontSize: 18),
+                              ),
+                            ),
+                          ),
+                        )
+                      else
+                        _buildActionCircle(
+                          icon: Icons.refresh_rounded,
+                          isEnabled: true,
+                          isPrimary: true,
+                          tooltip: loc.t('restart'),
+                          theme: theme,
+                          onTap: onRestart,
+                        ),
                       const SizedBox(width: 8),
 
                       // Logic Hint (💡)

@@ -139,7 +139,7 @@ class _AnimatedTileState extends State<AnimatedTile> {
         color: cell.isFlagged
             ? theme.tileUnrevealed
             : hintColor.withOpacity(0.25),
-        borderRadius: BorderRadius.circular(4.0),
+        borderRadius: BorderRadius.circular(theme.isWin95 ? 0.0 : 4.0),
         border: Border.all(color: hintColor, width: 2.0),
         boxShadow: [
           BoxShadow(
@@ -155,29 +155,49 @@ class _AnimatedTileState extends State<AnimatedTile> {
     if (cell.isRevealed && cell.isMine) {
       return BoxDecoration(
         color: theme.tileDetonated,
-        borderRadius: BorderRadius.circular(4.0),
+        borderRadius: BorderRadius.circular(theme.isWin95 ? 0.0 : 4.0),
       );
     }
 
     // 3. Revealed safe cell
     if (cell.isRevealed) {
+      if (theme.isWin95) {
+        // Win95 sunken / flat 1px border
+        return BoxDecoration(
+          color: const Color(0xFFC0C0C0),
+          border: Border.all(color: const Color(0xFF808080), width: 1.0),
+        );
+      }
       return BoxDecoration(
         color: theme.tileRevealed,
-        borderRadius: BorderRadius.circular(4.0),
+        borderRadius: BorderRadius.circular(theme.isGarden ? 6.0 : 4.0),
         border: Border.all(color: theme.tileRevealedBorder, width: 0.5),
       );
     }
 
     // 4. Unrevealed tile
+    if (theme.isWin95) {
+      // Classic Win95 3D raised bevel button (White top/left, Dark Gray bottom/right)
+      return const BoxDecoration(
+        color: Color(0xFFC0C0C0),
+        border: Border(
+          top: BorderSide(color: Color(0xFFFFFFFF), width: 2.5),
+          left: BorderSide(color: Color(0xFFFFFFFF), width: 2.5),
+          bottom: BorderSide(color: Color(0xFF808080), width: 2.5),
+          right: BorderSide(color: Color(0xFF808080), width: 2.5),
+        ),
+      );
+    }
+
     return BoxDecoration(
       color: theme.tileUnrevealed,
-      borderRadius: BorderRadius.circular(4.0),
+      borderRadius: BorderRadius.circular(theme.isGarden ? 6.0 : 4.0),
       border: Border.all(color: theme.tileUnrevealedBorder, width: 0.8),
       boxShadow: theme.isDark
           ? null
           : [
               BoxShadow(
-                color: Colors.black.withOpacity(0.04),
+                color: Colors.black.withOpacity(theme.isGarden ? 0.08 : 0.04),
                 blurRadius: 2,
                 offset: const Offset(0, 1),
               ),
@@ -188,6 +208,13 @@ class _AnimatedTileState extends State<AnimatedTile> {
   Widget _buildTileContent(CellModel cell, AppTheme theme, double innerSize) {
     // If flagged
     if (cell.isFlagged) {
+      if (theme.isGarden) {
+        return Icon(
+          Icons.eco_rounded,
+          color: const Color(0xFF2E7D32),
+          size: innerSize * 0.70,
+        );
+      }
       return Icon(
         Icons.flag_rounded,
         color: theme.flagColor,
@@ -197,6 +224,20 @@ class _AnimatedTileState extends State<AnimatedTile> {
 
     // If revealed mine
     if (cell.isRevealed && cell.isMine) {
+      if (theme.isGarden) {
+        return Icon(
+          Icons.local_florist_rounded,
+          color: Colors.white,
+          size: innerSize * 0.70,
+        );
+      }
+      if (theme.isWin95) {
+        return Icon(
+          Icons.adjust_rounded,
+          color: Colors.black,
+          size: innerSize * 0.70,
+        );
+      }
       return Icon(
         Icons.circle_rounded,
         color: Colors.white,
@@ -210,8 +251,9 @@ class _AnimatedTileState extends State<AnimatedTile> {
         '${cell.neighborMines}',
         style: TextStyle(
           color: theme.getNumberColor(cell.neighborMines),
-          fontWeight: FontWeight.w800,
-          fontSize: innerSize * 0.58,
+          fontWeight: FontWeight.w900,
+          fontFamily: theme.isWin95 ? 'monospace' : null,
+          fontSize: innerSize * (theme.isWin95 ? 0.68 : 0.58),
           height: 1.0,
         ),
       );

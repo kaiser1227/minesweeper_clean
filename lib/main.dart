@@ -7,11 +7,16 @@ import 'core/localization.dart';
 import 'core/preferences_manager.dart';
 import 'core/theme_manager.dart';
 import 'engine/board_generator.dart';
+import 'engine/campaign_manager.dart';
+import 'engine/daily_challenge_manager.dart';
 import 'engine/game_state.dart';
 import 'ui/board_view.dart';
+import 'ui/campaign_dialog.dart';
+import 'ui/daily_challenge_dialog.dart';
 import 'ui/header_bar.dart';
 import 'ui/language_dialog.dart';
 import 'ui/stats_dialog.dart';
+import 'ui/theme_dialog.dart';
 import 'ui/victory_dialog.dart';
 import 'ui/virtual_tutorial_view.dart';
 
@@ -43,9 +48,11 @@ class _MinesweeperAppState extends State<MinesweeperApp> {
   @override
   void initState() {
     super.initState();
-    _themeMode = widget.prefs.isDarkTheme
-        ? AppThemeMode.oledDark
-        : AppThemeMode.cleanPaper;
+    final savedMode = widget.prefs.themeModeName;
+    _themeMode = AppThemeMode.values.firstWhere(
+      (m) => m.name == savedMode,
+      orElse: () => AppThemeMode.oledDark,
+    );
     _locale = widget.prefs.savedLocale;
   }
 
@@ -56,13 +63,11 @@ class _MinesweeperAppState extends State<MinesweeperApp> {
     widget.prefs.setLocale(locale);
   }
 
-  void _toggleTheme() {
+  void _changeThemeMode(AppThemeMode mode) {
     setState(() {
-      _themeMode = _themeMode == AppThemeMode.oledDark
-          ? AppThemeMode.cleanPaper
-          : AppThemeMode.oledDark;
+      _themeMode = mode;
     });
-    widget.prefs.setDarkTheme(_themeMode == AppThemeMode.oledDark);
+    widget.prefs.setThemeModeName(mode.name);
   }
 
   @override
@@ -83,7 +88,7 @@ class _MinesweeperAppState extends State<MinesweeperApp> {
       home: MinesweeperScreen(
         prefs: widget.prefs,
         theme: theme,
-        onToggleTheme: _toggleTheme,
+        onSelectThemeMode: _changeThemeMode,
         onLocaleChanged: _changeLocale,
         currentLocale: _locale,
       ),
@@ -94,7 +99,7 @@ class _MinesweeperAppState extends State<MinesweeperApp> {
 class MinesweeperScreen extends StatefulWidget {
   final PreferencesManager prefs;
   final AppTheme theme;
-  final VoidCallback onToggleTheme;
+  final ValueChanged<AppThemeMode> onSelectThemeMode;
   final ValueChanged<Locale> onLocaleChanged;
   final Locale? currentLocale;
 
@@ -102,7 +107,7 @@ class MinesweeperScreen extends StatefulWidget {
     super.key,
     required this.prefs,
     required this.theme,
-    required this.onToggleTheme,
+    required this.onSelectThemeMode,
     required this.onLocaleChanged,
     required this.currentLocale,
   });
@@ -185,17 +190,40 @@ class _MinesweeperScreenState extends State<MinesweeperScreen> {
       _audio.playWin();
       _haptic.victoryPattern();
 
-      final currentBest =
-          widget.prefs.getStats(_engine.difficulty).bestTimeSeconds;
-      final isNewBest = currentBest == null ||
-          _engine.elapsedTimeSeconds < currentBest;
+      String? customSubtitle;
+      bool isNewBest = false;
 
-      await widget.prefs.recordGameResult(
-        diff: _engine.difficulty,
-        isWon: true,
-        timeSeconds: _engine.elapsedTimeSeconds,
-        wasAlreadyCounted: _lossRecordedForCurrentGame,
-      );
+      if (_engine.currentCampaignStage != null) {
+        final stageNum = _engine.currentCampaignStage!;
+        final stars = await CampaignManager.recordStageCompletion(
+          widget.prefs,
+          stageNumber: stageNum,
+          timeSeconds: _engine.elapsedTimeSeconds,
+          usedHints: _engine.hintsUsedCount > 0,
+        );
+        customSubtitle = '🗺️ Stage $stageNum Cleared! ⭐ $stars / 3';
+      } else if (_engine.isDailyChallenge) {
+        await DailyChallengeManager.recordCompletion(
+          widget.prefs,
+          date: DateTime.now(),
+          timeSeconds: _engine.elapsedTimeSeconds,
+        );
+        final streak = DailyChallengeManager.getCurrentStreak(widget.prefs);
+        customSubtitle = '📅 Daily Puzzle Cleared! 🔥 Streak: $streak';
+      } else {
+        final currentBest =
+            widget.prefs.getStats(_engine.difficulty).bestTimeSeconds;
+        isNewBest = currentBest == null ||
+            _engine.elapsedTimeSeconds < currentBest;
+
+        await widget.prefs.recordGameResult(
+          diff: _engine.difficulty,
+          isWon: true,
+          timeSeconds: _engine.elapsedTimeSeconds,
+          wasAlreadyCounted: _lossRecordedForCurrentGame,
+        );
+      }
+
       _lossRecordedForCurrentGame = false;
 
       if (mounted) {
@@ -206,6 +234,7 @@ class _MinesweeperScreenState extends State<MinesweeperScreen> {
             theme: widget.theme,
             timeSeconds: _engine.elapsedTimeSeconds,
             isNewBest: isNewBest,
+            customSubTitle: customSubtitle,
             onPlayAgain: () {
               Navigator.of(ctx).pop();
               _restartGame();
@@ -225,12 +254,71 @@ class _MinesweeperScreenState extends State<MinesweeperScreen> {
   }
 
   void _changeDifficulty(Difficulty diff) {
-    if (_engine.difficulty == diff) return;
+    if (_engine.difficulty == diff && !_engine.isCustomMode && !_engine.isDailyChallenge) return;
     _lossRecordedForCurrentGame = false;
     _transformController.value = Matrix4.identity();
     widget.prefs.setDifficulty(diff);
     _engine.setDifficulty(diff);
     _haptic.selectionClick();
+  }
+
+  void _startDailyChallenge() {
+    _lossRecordedForCurrentGame = false;
+    _transformController.value = Matrix4.identity();
+    final today = DailyChallengeManager.getTodayChallenge(widget.prefs);
+    _engine.setDailyChallenge(
+      dailyDifficulty: today.difficulty,
+      seed: today.seed,
+    );
+    _haptic.selectionClick();
+  }
+
+  void _startCampaignStage(CampaignStage stage) {
+    _lossRecordedForCurrentGame = false;
+    _transformController.value = Matrix4.identity();
+    _engine.setCampaignStage(
+      stageNumber: stage.number,
+      rows: stage.rows,
+      cols: stage.cols,
+      mines: stage.mines,
+      seed: stage.seed,
+    );
+    _haptic.selectionClick();
+  }
+
+  void _openDailyChallengeDialog() {
+    _haptic.selectionClick();
+    showDialog(
+      context: context,
+      builder: (ctx) => DailyChallengeDialog(
+        theme: widget.theme,
+        prefs: widget.prefs,
+        onStartTodayChallenge: _startDailyChallenge,
+      ),
+    );
+  }
+
+  void _openCampaignDialog() {
+    _haptic.selectionClick();
+    showDialog(
+      context: context,
+      builder: (ctx) => CampaignDialog(
+        theme: widget.theme,
+        prefs: widget.prefs,
+        onSelectStage: _startCampaignStage,
+      ),
+    );
+  }
+
+  void _openThemeDialog() {
+    _haptic.selectionClick();
+    showDialog(
+      context: context,
+      builder: (ctx) => ThemeDialog(
+        currentTheme: widget.theme,
+        onSelectTheme: widget.onSelectThemeMode,
+      ),
+    );
   }
 
   void _toggleFlagMode() {
@@ -331,6 +419,9 @@ class _MinesweeperScreenState extends State<MinesweeperScreen> {
                 hasActiveHint: _engine.currentHint != null,
                 soundEnabled: _audio.enabled,
                 vibrationEnabled: _haptic.enabled,
+                gameStatus: _engine.status,
+                campaignStage: _engine.currentCampaignStage,
+                isDailyChallenge: _engine.isDailyChallenge,
                 onRestart: _restartGame,
                 onToggleFlagMode: _toggleFlagMode,
                 onUndo: () {
@@ -342,11 +433,13 @@ class _MinesweeperScreenState extends State<MinesweeperScreen> {
                 },
                 onToggleSound: _toggleSound,
                 onToggleVibration: _toggleVibration,
-                onToggleTheme: widget.onToggleTheme,
+                onToggleTheme: _openThemeDialog,
                 onSelectDifficulty: _changeDifficulty,
                 onOpenStats: _openStatsDialog,
                 onOpenHelp: _startVirtualTutorial,
                 onOpenLanguage: _openLanguageDialog,
+                onOpenDailyChallenge: _openDailyChallengeDialog,
+                onOpenCampaign: _openCampaignDialog,
               ),
 
               // Interactive Minesweeper Board

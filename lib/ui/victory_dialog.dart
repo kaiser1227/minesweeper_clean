@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../core/localization.dart';
 import '../core/theme_manager.dart';
+import 'confetti_overlay.dart';
 
 class VictoryDialog extends StatelessWidget {
   final AppTheme theme;
@@ -8,6 +9,7 @@ class VictoryDialog extends StatelessWidget {
   final bool isNewBest;
   final VoidCallback onPlayAgain;
   final VoidCallback onClose;
+  final String? customSubTitle;
 
   const VictoryDialog({
     super.key,
@@ -16,6 +18,7 @@ class VictoryDialog extends StatelessWidget {
     required this.isNewBest,
     required this.onPlayAgain,
     required this.onClose,
+    this.customSubTitle,
   });
 
   String _formatTime(int sec) {
@@ -28,76 +31,89 @@ class VictoryDialog extends StatelessWidget {
   Widget build(BuildContext context) {
     final loc = AppLocalizations(Localizations.localeOf(context));
 
-    return Dialog(
-      backgroundColor: Colors.transparent,
-      elevation: 0,
-      child: Container(
-        padding: const EdgeInsets.all(24.0),
-        decoration: BoxDecoration(
-          color: theme.cardBackground,
-          borderRadius: BorderRadius.circular(24.0),
-          border: Border.all(
-            color: theme.hintSafePulse.withOpacity(0.5),
-            width: 1.5,
+    return ConfettiOverlay(
+      isPlaying: true,
+      child: Dialog(
+        backgroundColor: Colors.transparent,
+        elevation: 0,
+        child: Container(
+          padding: const EdgeInsets.all(24.0),
+          decoration: BoxDecoration(
+            color: theme.cardBackground,
+            borderRadius: BorderRadius.circular(theme.isWin95 ? 0.0 : 24.0),
+            border: theme.isWin95
+                ? const Border(
+                    top: BorderSide(color: Color(0xFFFFFFFF), width: 3),
+                    left: BorderSide(color: Color(0xFFFFFFFF), width: 3),
+                    bottom: BorderSide(color: Color(0xFF808080), width: 3),
+                    right: BorderSide(color: Color(0xFF808080), width: 3),
+                  )
+                : Border.all(
+                    color: theme.hintSafePulse.withOpacity(0.5),
+                    width: 1.5,
+                  ),
+            boxShadow: [
+              BoxShadow(
+                color: theme.hintSafePulse.withOpacity(0.3),
+                blurRadius: 28,
+                spreadRadius: 3,
+              ),
+            ],
           ),
-          boxShadow: [
-            BoxShadow(
-              color: theme.hintSafePulse.withOpacity(0.25),
-              blurRadius: 24,
-              spreadRadius: 2,
-            ),
-          ],
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            // Victory Icon
-            Container(
-              padding: const EdgeInsets.all(16.0),
-              decoration: BoxDecoration(
-                color: theme.hintSafePulse.withOpacity(0.15),
-                shape: BoxShape.circle,
-              ),
-              child: Icon(
-                Icons.emoji_events_rounded,
-                size: 48,
-                color: theme.hintSafePulse,
-              ),
-            ),
-            const SizedBox(height: 16),
-
-            // Title
-            Text(
-              loc.t('victory'),
-              style: TextStyle(
-                fontSize: 24,
-                fontWeight: FontWeight.w900,
-                color: theme.textPrimary,
-                letterSpacing: 0.5,
-              ),
-            ),
-            const SizedBox(height: 8),
-
-            // No guess badge
-            Container(
-              padding:
-                  const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-              decoration: BoxDecoration(
-                color: theme.iconActive.withOpacity(0.15),
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Text(
-                '✦ ${loc.t('no_guess_guarantee')} ✦',
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                  color: theme.iconActive,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              // Victory Icon / Emoji (Classic Sunglasses Smiley!)
+              Container(
+                padding: const EdgeInsets.all(14.0),
+                decoration: BoxDecoration(
+                  color: theme.isWin95
+                      ? const Color(0xFFC0C0C0)
+                      : theme.hintSafePulse.withOpacity(0.15),
+                  shape: BoxShape.circle,
+                  border: theme.isWin95
+                      ? Border.all(color: Colors.black, width: 2)
+                      : null,
+                ),
+                child: const Text(
+                  '😎',
+                  style: TextStyle(fontSize: 46),
                 ),
               ),
-            ),
-            const SizedBox(height: 20),
+              const SizedBox(height: 14),
 
-            // Time Display
+              // Title
+              Text(
+                loc.t('victory'),
+                style: TextStyle(
+                  fontSize: 26,
+                  fontWeight: FontWeight.w900,
+                  color: theme.textPrimary,
+                  letterSpacing: 0.5,
+                ),
+              ),
+              const SizedBox(height: 8),
+
+              // Subtitle / No guess badge
+              Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                decoration: BoxDecoration(
+                  color: theme.iconActive.withOpacity(0.15),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Text(
+                  customSubTitle ?? '✦ ${loc.t('no_guess_guarantee')} ✦',
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: theme.iconActive,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 20),
+
+              // Time Display
             Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
@@ -187,6 +203,6 @@ class VictoryDialog extends StatelessWidget {
           ],
         ),
       ),
-    );
+    ),);
   }
 }

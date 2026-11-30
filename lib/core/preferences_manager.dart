@@ -19,6 +19,7 @@ class GameStats {
 
 class PreferencesManager {
   static const _keyDarkTheme = 'pref_dark_theme';
+  static const _keyThemeMode = 'pref_theme_mode';
   static const _keySound = 'pref_sound';
   static const _keyVibration = 'pref_vibration';
   static const _keyTutorialSeen = 'pref_tutorial_seen';
@@ -30,6 +31,26 @@ class PreferencesManager {
 
   Future<void> init() async {
     _prefs = await SharedPreferences.getInstance();
+  }
+
+  // Generic helpers for Daily Challenge and Campaign
+  List<String>? getStringList(String key) => _prefs.getStringList(key);
+  Future<bool> setStringList(String key, List<String> val) =>
+      _prefs.setStringList(key, val);
+  int? getInt(String key) => _prefs.getInt(key);
+  Future<bool> setInt(String key, int val) => _prefs.setInt(key, val);
+  String? getString(String key) => _prefs.getString(key);
+  Future<bool> setString(String key, String val) =>
+      _prefs.setString(key, val);
+
+  // Theme Mode
+  String get themeModeName =>
+      _prefs.getString(_keyThemeMode) ??
+      (isDarkTheme ? 'oledDark' : 'cleanPaper');
+
+  Future<void> setThemeModeName(String name) async {
+    await _prefs.setString(_keyThemeMode, name);
+    await setDarkTheme(name == 'oledDark');
   }
 
   Locale? get savedLocale {

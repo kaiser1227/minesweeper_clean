@@ -40,14 +40,17 @@ class BoardGenerator {
   /// Generates a verified 100% No-Guess solvable board where [firstRow, firstCol]
   /// is guaranteed to be safe and have 0 neighboring mines.
   GeneratedBoard generateNoGuessBoard({
-    required Difficulty difficulty,
+    Difficulty difficulty = Difficulty.beginner,
+    int? customRows,
+    int? customCols,
+    int? customMines,
     required int firstRow,
     required int firstCol,
     int maxAttempts = 200,
   }) {
-    final rows = difficulty.rows;
-    final cols = difficulty.cols;
-    final mines = difficulty.mines;
+    final rows = customRows ?? difficulty.rows;
+    final cols = customCols ?? difficulty.cols;
+    final mines = customMines ?? difficulty.mines;
     final solver = DeductionSolver(rows: rows, cols: cols, totalMines: mines);
     final start = Point2D(firstRow, firstCol);
 

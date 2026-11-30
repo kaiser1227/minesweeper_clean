@@ -133,6 +133,8 @@ void main() {
                   },
                   onOpenHelp: () {},
                   onOpenLanguage: () {},
+                  onOpenDailyChallenge: () {},
+                  onOpenCampaign: () {},
                 );
               },
             ),

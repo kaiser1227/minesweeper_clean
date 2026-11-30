@@ -70,6 +70,16 @@ class GameEngine {
   Function()? onVictory;
   Function()? onHintShown;
 
+  // Custom board properties for Campaign & Daily Challenge
+  int? _customRows;
+  int? _customCols;
+  int? _customMines;
+  int? _customSeed;
+
+  int? currentCampaignStage;
+  bool isDailyChallenge = false;
+  int hintsUsedCount = 0;
+
   GameEngine({
     this.difficulty = Difficulty.beginner,
     int? seed,
@@ -77,9 +87,10 @@ class GameEngine {
     _initEngine();
   }
 
-  int get rows => difficulty.rows;
-  int get cols => difficulty.cols;
-  int get totalMines => difficulty.mines;
+  int get rows => _customRows ?? difficulty.rows;
+  int get cols => _customCols ?? difficulty.cols;
+  int get totalMines => _customMines ?? difficulty.mines;
+  bool get isCustomMode => _customRows != null;
 
   int get flagsUsed {
     int count = 0;
@@ -122,6 +133,7 @@ class GameEngine {
     elapsedTimeSeconds = 0;
     status = GameStatus.initial;
     currentHint = null;
+    hintsUsedCount = 0;
     _history.clear();
 
     grid = List.generate(rows, (r) {
@@ -134,8 +146,47 @@ class GameEngine {
 
   /// Change difficulty and restart game
   void setDifficulty(Difficulty newDiff) {
+    _customRows = null;
+    _customCols = null;
+    _customMines = null;
+    _customSeed = null;
+    currentCampaignStage = null;
+    isDailyChallenge = false;
+
     if (difficulty == newDiff && status == GameStatus.initial) return;
     difficulty = newDiff;
+    _initEngine();
+  }
+
+  /// Start Daily Challenge mode
+  void setDailyChallenge({
+    required Difficulty dailyDifficulty,
+    required int seed,
+  }) {
+    _customRows = null;
+    _customCols = null;
+    _customMines = null;
+    _customSeed = seed;
+    currentCampaignStage = null;
+    isDailyChallenge = true;
+    difficulty = dailyDifficulty;
+    _initEngine();
+  }
+
+  /// Start Campaign Stage mode
+  void setCampaignStage({
+    required int stageNumber,
+    required int rows,
+    required int cols,
+    required int mines,
+    required int seed,
+  }) {
+    _customRows = rows;
+    _customCols = cols;
+    _customMines = mines;
+    _customSeed = seed;
+    currentCampaignStage = stageNumber;
+    isDailyChallenge = false;
     _initEngine();
   }
 
@@ -255,8 +306,13 @@ class GameEngine {
 
     // Handle First Tap: Generate 100% No-Guess board with 0-clue at (r, c)
     if (status == GameStatus.initial) {
-      final generated = _generator.generateNoGuessBoard(
+      final generator =
+          _customSeed != null ? BoardGenerator(seed: _customSeed) : _generator;
+      final generated = generator.generateNoGuessBoard(
         difficulty: difficulty,
+        customRows: _customRows,
+        customCols: _customCols,
+        customMines: _customMines,
         firstRow: r,
         firstCol: c,
       );
@@ -483,6 +539,7 @@ class GameEngine {
 
     final hint = _solver.findNextHint(grid);
     if (hint != null && hint.isNotEmpty) {
+      hintsUsedCount++;
       currentHint = hint;
 
       // Highlight target cells
